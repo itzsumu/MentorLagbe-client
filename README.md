@@ -1,36 +1,140 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+﻿# MentorLagbe – Smart Tuition & Mentorship Platform
 
-## Getting Started
+MentorLagbe is a web-based tuition and mentorship platform connecting students with tutors. Students can explore tuition opportunities, apply, manage applications, and bookmark tuition posts. Tutors can publish tuition posts and manage applicants. Admins manage users, tuition approvals, and platform activities.
 
-First, run the development server:
+## Project Structure
+
+```text
+MentorLagbe/
+├── client/     # Next.js frontend
+└── server/     # Express.js backend
+```
+
+## Technologies Used
+
+### Client
+- Next.js 16.5.2
+- React 19.3.1
+- JavaScript
+- Tailwind CSS 4
+- Better Auth
+
+### Server
+- Node.js
+- Express.js
+- MongoDB
+- Mongoose
+- Better Auth
+- JWT
+- Stripe
+
+## Key Features
+
+### Student
+- Secure registration and login.
+- Browse approved and active tuition posts.
+- Search and filter tuition opportunities.
+- View tuition details and apply.
+- Manage submitted applications.
+- Bookmark tuition posts.
+- Upgrade to Student Pro.
+
+### Tutor
+- Register and log in as a tutor.
+- Create and manage tuition posts.
+- View student applications.
+- Accept or reject applicants.
+- Upgrade to Tutor Pro for additional facilities.
+
+### Admin
+- Manage registered users.
+- Activate or deactivate user accounts.
+- Approve or reject tuition posts.
+- Monitor payments and revenue.
+
+### Additional Features
+- Role-based authentication and authorization.
+- JWT-protected API routes.
+- Stripe payment integration.
+- Free and Pro membership plans.
+- Responsive interface.
+- Light and dark theme support.
+
+## Installation and Setup
+
+### Prerequisites
+- Node.js and npm
+- MongoDB database
+- Stripe account for payment testing
+
+### 1. Clone the Repository
+
+```bash
+git clone [YOUR_REPOSITORY_URL]
+```
+
+### 2. Setup the Server
+
+```bash
+cd server
+npm install
+```
+
+Create a `.env` file inside the server directory. See the Server README for the required environment variables.
+
+Start the backend:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Setup the Client
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+Open another terminal:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cd client
+npm install
+```
 
-## Learn More
+Create a `.env.local` file inside the client directory:
 
-To learn more about Next.js, take a look at the following resources:
+```env
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The frontend currently uses `http://localhost:5000/api` as its backend API address.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Start the frontend:
 
-## Deploy on Vercel
+```bash
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open http://localhost:3000 in your browser.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Admin and Test Credentials
+
+Credentials will be provided separately for project evaluation.
+
+- Admin Email: [ADMIN_EMAIL]
+- Admin Password: [ADMIN_PASSWORD]
+- Tutor Email: [TUTOR_EMAIL]
+- Tutor Password: [TUTOR_PASSWORD]
+- Student Email: [STUDENT_EMAIL]
+- Student Password: [STUDENT_PASSWORD]
+
+## Live Demo
+
+[Live Website URL – To be added]
+
+## Security
+
+Never commit `.env`, `.env.local`, API keys, database credentials, or other secret values to GitHub.
+
+## Author
+
+**Sumaiya Islam Rouja**
+
+- GitHub: https://github.com/itzsumu
+- LinkedIn: https://www.linkedin.com/in/sumaiya-islam-rouja-9b50132ab/

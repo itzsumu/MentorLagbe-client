@@ -1,8 +1,10 @@
+
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "sonner";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,7 +29,9 @@ export default function LoginPage() {
       });
 
       if (error) {
-        setError(error.message || "Login failed.");
+        const errorMessage = error.message || "Login failed.";
+        setError(errorMessage);
+        toast.error(errorMessage);
         return;
       }
 
@@ -36,7 +40,10 @@ export default function LoginPage() {
           await authClient.token();
 
         if (tokenError || !tokenData?.token) {
-          setError("Login successful, but JWT generation failed.");
+          const errorMessage =
+            "Login successful, but JWT generation failed.";
+          setError(errorMessage);
+          toast.error(errorMessage);
           return;
         }
 
@@ -44,11 +51,8 @@ export default function LoginPage() {
 
         sessionStorage.setItem("accessToken", token);
 
-        // Get user role
         let role = data.user?.role;
 
-        // If role is not available in login response,
-        // fetch it from the backend.
         if (!role) {
           const response = await fetch(
             "http://localhost:5000/api/me",
@@ -79,17 +83,26 @@ export default function LoginPage() {
         const destination = dashboardRoutes[role];
 
         if (!destination) {
-          setError("Your account role could not be identified.");
+          const errorMessage =
+            "Your account role could not be identified.";
+          setError(errorMessage);
+          toast.error(errorMessage);
           return;
         }
 
         setMessage("Login successful! Welcome back.");
+        toast.success("Login successful! Welcome back.");
 
         router.replace(destination);
       }
     } catch (err) {
       console.error("Login Error:", err);
-      setError(err?.message || "Unknown login error.");
+
+      const errorMessage =
+        err?.message || "Unknown login error.";
+
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }

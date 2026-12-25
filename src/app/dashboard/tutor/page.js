@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 
 const API_URL = "http://localhost:5000/api";
 
@@ -31,13 +32,19 @@ export default function TutorDashboard() {
   const [posting, setPosting] = useState(false);
   const [formData, setFormData] = useState(initialFormData);
 
+  // Tuition image states
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+
   const token = () => sessionStorage.getItem("accessToken");
 
   const fetchDashboard = useCallback(async () => {
     const accessToken = token();
 
     if (!accessToken) {
-      setError("Please login again to continue.");
+      const errorMessage = "Please login again to continue.";
+      setError(errorMessage);
+      toast.error(errorMessage);
       setLoading(false);
       return;
     }
@@ -73,11 +80,17 @@ export default function TutorDashboard() {
       }
 
       if (!userResponse.ok) {
-        throw new Error(userData.message || "Failed to load account details.");
+        throw new Error(
+          userData.message || "Failed to load account details."
+        );
       }
 
       const currentUser = userData.user || userData;
-      console.log("FULL TUTOR API DATA:", JSON.stringify(userData, null, 2));
+
+      console.log(
+        "FULL TUTOR API DATA:",
+        JSON.stringify(userData, null, 2)
+      );
       console.log("Tutor Plan from API:", currentUser.plan);
 
       if (currentUser.role !== "tutor") {
@@ -90,6 +103,7 @@ export default function TutorDashboard() {
       setPlan(currentUser.plan || "free");
     } catch (err) {
       setError(err.message);
+      toast.error(err.message || "Failed to load dashboard.");
     } finally {
       setLoading(false);
     }
@@ -106,7 +120,8 @@ export default function TutorDashboard() {
 
   const approvedTuitions = tuitions.filter(
     (tuition) =>
-      tuition.approvalStatus === "approved" && tuition.isActive === true
+      tuition.approvalStatus === "approved" &&
+      tuition.isActive === true
   ).length;
 
   const rejectedTuitions = tuitions.filter(
@@ -146,7 +161,9 @@ export default function TutorDashboard() {
     const accessToken = token();
 
     if (!accessToken) {
-      setError("Please login again to continue.");
+      const errorMessage = "Please login again to continue.";
+      setError(errorMessage);
+      toast.error(errorMessage);
       return;
     }
 
@@ -170,7 +187,9 @@ export default function TutorDashboard() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to update application.");
+        throw new Error(
+          data.message || "Failed to update application."
+        );
       }
 
       setApplications((previous) =>
@@ -182,14 +201,16 @@ export default function TutorDashboard() {
       );
 
       setMessage(`Application ${status} successfully.`);
+      toast.success(`Application ${status} successfully!`);
     } catch (err) {
       setError(err.message);
+      toast.error(err.message || "Failed to update application.");
     } finally {
       setUpdatingId(null);
     }
   };
 
-  // Handle new tuition form
+  // Handle form input changes
   const handleChange = (e) => {
     setFormData((previous) => ({
       ...previous,
@@ -197,6 +218,49 @@ export default function TutorDashboard() {
     }));
   };
 
+  // Handle tuition image selection
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    setError("");
+    setMessage("");
+
+    if (!file.type.startsWith("image/")) {
+      const errorMessage = "Please select a valid image file.";
+      setError(errorMessage);
+      toast.error(errorMessage);
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      const errorMessage = "Image size must be 5 MB or less.";
+      setError(errorMessage);
+      toast.error(errorMessage);
+      e.target.value = "";
+      return;
+    }
+
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+    toast.success("Image selected successfully!");
+  };
+
+  // Remove selected image
+  const handleRemoveImage = () => {
+    setSelectedImage(null);
+    setImagePreview("");
+
+    const imageInput = document.getElementById("tuition-image");
+
+    if (imageInput) {
+      imageInput.value = "";
+    }
+  };
+
+  // Handle new tuition form submission
   const handlePostTuition = async (e) => {
     e.preventDefault();
     setError("");
@@ -205,18 +269,56 @@ export default function TutorDashboard() {
     const accessToken = token();
 
     if (!accessToken) {
-      setError("Please login again to continue.");
+      const errorMessage = "Please login again to continue.";
+      setError(errorMessage);
+      toast.error(errorMessage);
       return;
     }
 
     if (freeLimitReached) {
-      setError("You have reached the Free plan limit. Upgrade to Pro to post more tuitions.");
+      const errorMessage =
+        "You have reached the Free plan limit. Upgrade to Pro to post more tuitions.";
+      setError(errorMessage);
+      toast.error(errorMessage);
       return;
     }
 
     setPosting(true);
 
     try {
+      let bannerImage = "";
+
+      // Step 1: Upload image to ImgBB
+      if (selectedImage) {
+        const imageData = new FormData();
+        imageData.append("image", selectedImage);
+
+        const uploadResponse = await fetch(`${API_URL}/upload`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: imageData,
+        });
+
+        const uploadResult = await uploadResponse.json();
+
+        if (!uploadResponse.ok) {
+          throw new Error(
+            uploadResult.message || "Image upload failed."
+          );
+        }
+
+        bannerImage = uploadResult.imageUrl;
+
+        if (!bannerImage) {
+          throw new Error("Image URL was not returned by ImgBB.");
+        }
+
+        toast.success("Image uploaded successfully!");
+      }
+
+      // Step 2: Create tuition with image URL
       const response = await fetch(`${API_URL}/tuitions`, {
         method: "POST",
         headers: {
@@ -227,23 +329,40 @@ export default function TutorDashboard() {
           ...formData,
           monthlyFee: Number(formData.monthlyFee),
           daysPerWeek: Number(formData.daysPerWeek),
+          bannerImage,
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to post tuition.");
+        throw new Error(
+          data.message || "Failed to post tuition."
+        );
       }
 
       setFormData(initialFormData);
+      setSelectedImage(null);
+      setImagePreview("");
+
+      const imageInput = document.getElementById("tuition-image");
+
+      if (imageInput) {
+        imageInput.value = "";
+      }
+
       setMessage(
         "Tuition posted successfully! It is now waiting for admin approval."
+      );
+
+      toast.success(
+        "Tuition posted successfully! Waiting for admin approval."
       );
 
       await fetchDashboard();
     } catch (err) {
       setError(err.message);
+      toast.error(err.message || "Failed to post tuition.");
     } finally {
       setPosting(false);
     }
@@ -410,6 +529,7 @@ export default function TutorDashboard() {
               <h2 className="text-xl font-bold text-gray-900">
                 My Tuitions
               </h2>
+
               <p className="mt-1 text-sm text-gray-500">
                 All your posted tuition listings and their approval status.
               </p>
@@ -428,6 +548,7 @@ export default function TutorDashboard() {
               <h3 className="text-lg font-semibold text-gray-800">
                 No Tuitions Posted Yet
               </h3>
+
               <p className="mt-2 text-sm text-gray-500">
                 Your tuition listings will appear here after you post them.
               </p>
@@ -451,11 +572,21 @@ export default function TutorDashboard() {
                     </div>
 
                     <span
-                      className={`w-fit rounded-full px-4 py-2 text-xs font-semibold capitalize ${getStatusStyle(tuition.approvalStatus)}`}
+                      className={`w-fit rounded-full px-4 py-2 text-xs font-semibold capitalize ${getStatusStyle(
+                        tuition.approvalStatus
+                      )}`}
                     >
                       {tuition.approvalStatus || "Pending"}
                     </span>
                   </div>
+
+                  {tuition.bannerImage && (
+                    <img
+                      src={tuition.bannerImage}
+                      alt={tuition.title}
+                      className="mt-4 h-48 w-full rounded-xl object-cover"
+                    />
+                  )}
 
                   <div className="mt-5 grid gap-4 border-t border-gray-100 pt-4 sm:grid-cols-3">
                     <div>
@@ -503,6 +634,7 @@ export default function TutorDashboard() {
             <h2 className="text-xl font-bold text-gray-900">
               Incoming Applications
             </h2>
+
             <p className="mt-1 text-sm text-gray-500">
               Review students who have applied to your tuition listings.
             </p>
@@ -513,6 +645,7 @@ export default function TutorDashboard() {
               <h3 className="text-lg font-semibold text-gray-800">
                 No Applications Yet
               </h3>
+
               <p className="mt-2 text-sm text-gray-500">
                 Student applications will appear here.
               </p>
@@ -529,13 +662,16 @@ export default function TutorDashboard() {
                       <h3 className="text-lg font-bold text-gray-900">
                         {application.studentName}
                       </h3>
+
                       <p className="mt-1 text-sm text-gray-500">
                         {application.studentEmail}
                       </p>
                     </div>
 
                     <span
-                      className={`w-fit rounded-full px-4 py-2 text-xs font-semibold capitalize ${getStatusStyle(application.status)}`}
+                      className={`w-fit rounded-full px-4 py-2 text-xs font-semibold capitalize ${getStatusStyle(
+                        application.status
+                      )}`}
                     >
                       {application.status || "Pending"}
                     </span>
@@ -545,9 +681,11 @@ export default function TutorDashboard() {
                     <p className="text-xs font-medium text-gray-500">
                       Applied For
                     </p>
+
                     <h4 className="mt-1 font-semibold text-gray-900">
                       {application.tuitionTitle}
                     </h4>
+
                     <p className="mt-1 text-sm text-gray-600">
                       {application.subject} · ৳
                       {Number(application.monthlyFee).toLocaleString()} / month
@@ -633,6 +771,7 @@ export default function TutorDashboard() {
             <h2 className="text-xl font-bold text-gray-900">
               Post New Tuition
             </h2>
+
             <p className="mt-1 text-sm text-gray-500">
               Create a tuition listing and connect with interested students.
             </p>
@@ -672,6 +811,7 @@ export default function TutorDashboard() {
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Tuition Title
                 </label>
+
                 <input
                   type="text"
                   name="title"
@@ -688,6 +828,7 @@ export default function TutorDashboard() {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Subject
                   </label>
+
                   <input
                     type="text"
                     name="subject"
@@ -703,6 +844,7 @@ export default function TutorDashboard() {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Class / Level
                   </label>
+
                   <input
                     type="text"
                     name="classLevel"
@@ -718,6 +860,7 @@ export default function TutorDashboard() {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Tuition Mode
                   </label>
+
                   <select
                     name="mode"
                     value={formData.mode}
@@ -735,6 +878,7 @@ export default function TutorDashboard() {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Location
                   </label>
+
                   <input
                     type="text"
                     name="location"
@@ -750,6 +894,7 @@ export default function TutorDashboard() {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Monthly Fee (৳)
                   </label>
+
                   <input
                     type="number"
                     name="monthlyFee"
@@ -766,6 +911,7 @@ export default function TutorDashboard() {
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
                     Days Per Week
                   </label>
+
                   <input
                     type="number"
                     name="daysPerWeek"
@@ -780,10 +926,52 @@ export default function TutorDashboard() {
                 </div>
               </div>
 
+              {/* Tuition Banner Image Upload */}
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  Tuition Banner Image (Optional)
+                </label>
+
+                <input
+                  id="tuition-image"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm"
+                />
+
+                <p className="mt-2 text-xs text-gray-500">
+                  Upload an image for your tuition post. Maximum size: 5 MB.
+                </p>
+
+                {imagePreview && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-sm font-medium text-gray-700">
+                      Image Preview
+                    </p>
+
+                    <img
+                      src={imagePreview}
+                      alt="Tuition banner preview"
+                      className="h-48 w-full rounded-xl border border-gray-200 object-cover"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      className="mt-2 text-sm font-medium text-red-600 hover:underline"
+                    >
+                      Remove Image
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Tuition Description
                 </label>
+
                 <textarea
                   name="description"
                   value={formData.description}
@@ -800,7 +988,11 @@ export default function TutorDashboard() {
                 disabled={posting}
                 className="w-full rounded-lg bg-green-800 px-6 py-3 font-semibold text-white transition hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {posting ? "Posting..." : "Post Tuition"}
+                {posting
+                  ? selectedImage
+                    ? "Uploading Image & Posting..."
+                    : "Posting..."
+                  : "Post Tuition"}
               </button>
             </form>
           )}
@@ -815,6 +1007,7 @@ function StatCard({ title, value, color }) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <p className="text-sm text-gray-500">{title}</p>
+
       <h3 className={`mt-2 text-3xl font-bold ${color}`}>
         {value}
       </h3>

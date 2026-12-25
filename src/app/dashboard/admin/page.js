@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 const API_URL = "http://localhost:5000/api";
 
@@ -33,7 +34,9 @@ export default function AdminDashboard() {
       const token = sessionStorage.getItem("accessToken");
 
       if (!token) {
-        setError("Please login with your Admin account.");
+        const errorMessage = "Please login with your Admin account.";
+        setError(errorMessage);
+        toast.error(errorMessage);
         return;
       }
 
@@ -101,6 +104,7 @@ export default function AdminDashboard() {
       );
     } catch (err) {
       setError(err.message || "Failed to load Admin Dashboard.");
+      toast.error(err.message || "Failed to load Admin Dashboard.");
     } finally {
       setLoading(false);
     }
@@ -131,9 +135,12 @@ export default function AdminDashboard() {
       }
 
       setMessage(data.message || `Tuition ${status} successfully.`);
+      toast.success(data.message || `Tuition ${status} successfully!`);
+
       await fetchAdminData();
     } catch (err) {
       setMessage(err.message);
+      toast.error(err.message || "Failed to update tuition.");
     } finally {
       setProcessingId("");
     }
@@ -160,9 +167,15 @@ export default function AdminDashboard() {
       }
 
       setMessage(data.message || "User status updated successfully.");
+      toast.success(
+        data.message ||
+          `User ${user.isActive ? "deactivated" : "activated"} successfully!`
+      );
+
       await fetchAdminData();
     } catch (err) {
       setMessage(err.message);
+      toast.error(err.message || "Failed to update user.");
     } finally {
       setProcessingId("");
     }
@@ -307,7 +320,10 @@ export default function AdminDashboard() {
           </div>
 
           <button
-            onClick={fetchAdminData}
+            onClick={() => {
+              toast.info("Refreshing dashboard data...");
+              fetchAdminData();
+            }}
             className="bg-emerald-700 text-white px-5 py-3 rounded-lg hover:bg-emerald-800 font-medium"
           >
             ↻ Refresh Data
@@ -607,13 +623,14 @@ export default function AdminDashboard() {
                         {user.email}
                       </td>
 
-                      <td className="p-4">
-                        <span className="capitalize">{user.role}</span>
-                      </td>
-
-                      <td className="p-4 uppercase text-sm">
-                        {user.plan || "free"}
-                      </td>
+                     <td className="p-4">
+  <span className="capitalize text-sm font-medium !text-gray-700">
+    {user.role}
+  </span>
+</td>
+<td className="p-4 uppercase text-sm font-medium !text-gray-700">
+  {user.plan || "free"}
+</td>
 
                       <td className="p-4">
                         <span

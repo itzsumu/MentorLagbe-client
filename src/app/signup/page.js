@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "sonner";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -44,12 +45,20 @@ export default function SignupPage() {
       });
 
       if (error) {
-        setError(error.message || "Signup failed. Please try again.");
+        const errorMessage =
+          error.message || "Signup failed. Please try again.";
+
+        setError(errorMessage);
+        toast.error(errorMessage);
         return;
       }
 
       if (data) {
-        setMessage("Account created successfully! Redirecting to homepage...");
+        const successMessage =
+          "Account created successfully! Redirecting to homepage...";
+
+        setMessage(successMessage);
+        toast.success("Account created successfully!");
 
         setTimeout(() => {
           router.replace("/");
@@ -57,7 +66,12 @@ export default function SignupPage() {
       }
     } catch (err) {
       console.error("Signup Error:", err);
-      setError(err?.message || "Something went wrong. Please try again.");
+
+      const errorMessage =
+        err?.message || "Something went wrong. Please try again.";
+
+      setError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }

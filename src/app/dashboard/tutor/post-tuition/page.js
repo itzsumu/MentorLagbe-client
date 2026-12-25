@@ -20,6 +20,8 @@ export default function PostTuitionPage() {
     description: "",
   });
 
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -29,6 +31,30 @@ export default function PostTuitionPage() {
       ...formData,
       [e.target.name]: e.target.value,
     });
+  };
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+
+    setError("");
+    setSuccess("");
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size must be 5 MB or less.");
+      e.target.value = "";
+      return;
+    }
+
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
   };
 
   const handleSubmit = async (e) => {
@@ -46,6 +72,33 @@ export default function PostTuitionPage() {
     setLoading(true);
 
     try {
+      let bannerImage = "";
+
+      // Step 1: Upload selected image to ImgBB
+      if (selectedImage) {
+        const imageData = new FormData();
+        imageData.append("image", selectedImage);
+
+        const uploadResponse = await fetch(`${API_URL}/upload`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: imageData,
+        });
+
+        const uploadResult = await uploadResponse.json();
+
+        if (!uploadResponse.ok) {
+          throw new Error(
+            uploadResult.message || "Image upload failed."
+          );
+        }
+
+        bannerImage = uploadResult.imageUrl;
+      }
+
+      // Step 2: Create tuition post with uploaded image URL
       const response = await fetch(`${API_URL}/tuitions`, {
         method: "POST",
         headers: {
@@ -56,6 +109,7 @@ export default function PostTuitionPage() {
           ...formData,
           monthlyFee: Number(formData.monthlyFee),
           daysPerWeek: Number(formData.daysPerWeek),
+          bannerImage,
         }),
       });
 
@@ -65,7 +119,9 @@ export default function PostTuitionPage() {
         throw new Error(data.message || "Failed to post tuition.");
       }
 
-      setSuccess("Tuition posted successfully! Waiting for admin approval.");
+      setSuccess(
+        "Tuition posted successfully! Waiting for admin approval."
+      );
 
       setFormData({
         title: "",
@@ -78,6 +134,11 @@ export default function PostTuitionPage() {
         description: "",
       });
 
+      setSelectedImage(null);
+      setImagePreview("");
+
+      const fileInput = document.getElementById("tuition-image");
+      if (fileInput) fileInput.value = "";
     } catch (err) {
       setError(err.message);
     } finally {
@@ -99,6 +160,7 @@ export default function PostTuitionPage() {
           <h1 className="text-3xl font-bold text-gray-900">
             Post a New Tuition
           </h1>
+
           <p className="mt-2 text-gray-600">
             Share your tuition requirements and connect with interested students.
           </p>
@@ -112,6 +174,7 @@ export default function PostTuitionPage() {
             <label className="mb-2 block text-sm font-semibold text-gray-700">
               Tuition Title
             </label>
+
             <input
               type="text"
               name="title"
@@ -128,6 +191,7 @@ export default function PostTuitionPage() {
               <label className="mb-2 block text-sm font-semibold text-gray-700">
                 Subject
               </label>
+
               <input
                 type="text"
                 name="subject"
@@ -143,6 +207,7 @@ export default function PostTuitionPage() {
               <label className="mb-2 block text-sm font-semibold text-gray-700">
                 Class / Level
               </label>
+
               <input
                 type="text"
                 name="classLevel"
@@ -158,6 +223,7 @@ export default function PostTuitionPage() {
               <label className="mb-2 block text-sm font-semibold text-gray-700">
                 Tuition Mode
               </label>
+
               <select
                 name="mode"
                 value={formData.mode}
@@ -168,7 +234,6 @@ export default function PostTuitionPage() {
                 <option value="">Select mode</option>
                 <option value="Offline">Offline</option>
                 <option value="Online">Online</option>
-                <option value="Both">Both</option>
               </select>
             </div>
 
@@ -176,6 +241,7 @@ export default function PostTuitionPage() {
               <label className="mb-2 block text-sm font-semibold text-gray-700">
                 Location
               </label>
+
               <input
                 type="text"
                 name="location"
@@ -191,6 +257,7 @@ export default function PostTuitionPage() {
               <label className="mb-2 block text-sm font-semibold text-gray-700">
                 Monthly Fee (৳)
               </label>
+
               <input
                 type="number"
                 name="monthlyFee"
@@ -207,6 +274,7 @@ export default function PostTuitionPage() {
               <label className="mb-2 block text-sm font-semibold text-gray-700">
                 Days Per Week
               </label>
+
               <input
                 type="number"
                 name="daysPerWeek"
@@ -221,10 +289,57 @@ export default function PostTuitionPage() {
             </div>
           </div>
 
+          {/* Tuition Banner Image */}
+          <div>
+            <label className="mb-2 block text-sm font-semibold text-gray-700">
+              Tuition Banner Image (Optional)
+            </label>
+
+            <input
+              id="tuition-image"
+              type="file"
+              accept="image/*"
+              onChange={handleImageChange}
+              className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm"
+            />
+
+            <p className="mt-2 text-xs text-gray-500">
+              Upload an image for your tuition post. Maximum size: 5 MB.
+            </p>
+
+            {imagePreview && (
+              <div className="mt-4">
+                <p className="mb-2 text-sm font-medium text-gray-700">
+                  Image Preview
+                </p>
+
+                <img
+                  src={imagePreview}
+                  alt="Tuition banner preview"
+                  className="h-48 w-full rounded-xl border border-gray-200 object-cover"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedImage(null);
+                    setImagePreview("");
+                    const input = document.getElementById("tuition-image");
+                    if (input) input.value = "";
+                  }}
+                  className="mt-2 text-sm font-medium text-red-600 hover:underline"
+                >
+                  Remove Image
+                </button>
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="mb-2 block text-sm font-semibold text-gray-700">
               Tuition Description
             </label>
+
             <textarea
               name="description"
               value={formData.description}
@@ -253,7 +368,7 @@ export default function PostTuitionPage() {
             disabled={loading}
             className="w-full rounded-lg bg-green-800 px-6 py-3 font-semibold text-white transition hover:bg-green-900 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? "Posting..." : "Post Tuition"}
+            {loading ? "Uploading / Posting..." : "Post Tuition"}
           </button>
         </form>
       </div>

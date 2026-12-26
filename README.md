@@ -103,7 +103,7 @@ Create a `.env.local` file inside the client directory:
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
 ```
 
-The frontend currently uses `http://localhost:5000/api` as its backend API address.
+The frontend currently uses `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}` as its backend API address.
 
 Start the frontend:
 
